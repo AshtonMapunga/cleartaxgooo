@@ -37,6 +37,16 @@ dependencies:
   google_fonts: ^6.3.3
   font_awesome_flutter: ^10.12.0
   smooth_page_indicator: ^2.0.1
+  google_maps_flutter: ^2.14.0
+  geolocator: ^14.0.2
+  flutter_polyline_points: ^3.1.0
+  provider: ^6.1.5+1
+  flutter_svg: ^2.2.3
+  lottie: ^3.3.2
+  http: ^1.6.0
+  geocoding: ^4.0.0
+  flutter_dotenv: ^6.0.0
+  google_places_flutter: ^2.1.1
 
 dev_dependencies:
   flutter_test:
