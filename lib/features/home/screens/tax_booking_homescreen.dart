@@ -1,4 +1,8 @@
 import 'package:ehailing/features/book_ride/book_ride_screen.dart';
+import 'package:ehailing/features/favourite/screens/favourite_places.dart';
+import 'package:ehailing/features/notifications/notifications_screen.dart';
+import 'package:ehailing/features/ride_history/ride_history_screen.dart';
+import 'package:ehailing/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'dart:async';
@@ -16,25 +20,27 @@ class TaxHomeScreen extends StatefulWidget {
 class _TaxHomeScreenState extends State<TaxHomeScreen> {
   final Completer<GoogleMapController> _mapController = Completer();
   final TextEditingController _destinationController = TextEditingController();
-  final TextEditingController _currentLocationController = TextEditingController();
-  
+  final TextEditingController _currentLocationController =
+      TextEditingController();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   // Replace with your Google Maps API Key
   static const String _googleMapsApiKey = 'YOUR_GOOGLE_MAPS_API_KEY';
-  
+
   LatLng? _currentLocation;
   Set<Marker> _markers = {};
   Set<Polyline> _polylines = {};
   bool _isLoading = true;
   bool _locationPermissionDenied = false;
   String _currentAddress = 'Fetching location...';
-  
+
   // Places suggestions
   List<PlaceSuggestion> _placeSuggestions = [];
   Timer? _debounceTimer;
-  
+
   // Default fallback location
   static const LatLng _defaultLocation = LatLng(37.7749, -122.4194);
-  
+
   // Local state for ride type
   RideType _selectedRideType = RideType.car;
 
@@ -57,7 +63,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
   Future<void> _checkLocationPermission() async {
     try {
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      
+
       if (!serviceEnabled) {
         setState(() {
           _locationPermissionDenied = true;
@@ -69,10 +75,10 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
       }
 
       LocationPermission permission = await Geolocator.checkPermission();
-      
+
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
-        
+
         if (permission == LocationPermission.denied) {
           setState(() {
             _locationPermissionDenied = true;
@@ -95,7 +101,6 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
       }
 
       await _getCurrentLocation();
-      
     } catch (e) {
       print("Error checking permissions: $e");
       setState(() {
@@ -114,24 +119,26 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
       ).timeout(const Duration(seconds: 10));
 
       await _updateCurrentAddress(position.latitude, position.longitude);
-      
+
       setState(() {
         _currentLocation = LatLng(position.latitude, position.longitude);
-        
+
         // Add current location marker
         _markers.add(
           Marker(
             markerId: const MarkerId('current_location'),
             position: _currentLocation!,
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueBlue,
+            ),
             infoWindow: InfoWindow(title: _getShortAddress(_currentAddress)),
             zIndex: 2,
           ),
         );
-        
+
         // Add some demo driver markers
         _addDemoDriverMarkers();
-        
+
         _isLoading = false;
       });
 
@@ -140,26 +147,24 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
         final GoogleMapController controller = await _mapController.future;
         controller.animateCamera(
           CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: _currentLocation!,
-              zoom: 15,
-            ),
+            CameraPosition(target: _currentLocation!, zoom: 15),
           ),
         );
       }
-      
     } catch (e) {
       print("Error getting location: $e");
       setState(() {
         _isLoading = false;
         _currentLocation = _defaultLocation;
         _currentAddress = 'Default Location - San Francisco';
-        
+
         _markers.add(
           Marker(
             markerId: const MarkerId('default_location'),
             position: _defaultLocation,
-            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+            icon: BitmapDescriptor.defaultMarkerWithHue(
+              BitmapDescriptor.hueRed,
+            ),
             infoWindow: const InfoWindow(title: 'Default Location'),
           ),
         );
@@ -170,7 +175,9 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
   Future<void> _updateCurrentAddress(double lat, double lng) async {
     try {
       final response = await http.get(
-        Uri.parse('https://maps.googleapis.com/maps/api/geocode/json?latlng=$lat,$lng&key=$_googleMapsApiKey'),
+        Uri.parse(
+          'https://maps.googleapis.com/maps/api/geocode/json?latlng=$lat,$lng&key=$_googleMapsApiKey',
+        ),
       );
 
       if (response.statusCode == 200) {
@@ -182,7 +189,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
           });
         } else {
           setState(() {
-            _currentAddress = 'Lat: ${lat.toStringAsFixed(4)}, Lng: ${lng.toStringAsFixed(4)}';
+            _currentAddress =
+                'Lat: ${lat.toStringAsFixed(4)}, Lng: ${lng.toStringAsFixed(4)}';
             _currentLocationController.text = _currentAddress;
           });
         }
@@ -190,7 +198,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
     } catch (e) {
       print("Error getting address: $e");
       setState(() {
-        _currentAddress = 'Lat: ${lat.toStringAsFixed(4)}, Lng: ${lng.toStringAsFixed(4)}';
+        _currentAddress =
+            'Lat: ${lat.toStringAsFixed(4)}, Lng: ${lng.toStringAsFixed(4)}';
         _currentLocationController.text = _currentAddress;
       });
     }
@@ -247,20 +256,24 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
           final lat = geometry['lat'];
           final lng = geometry['lng'];
           final address = result['formatted_address'] ?? result['name'];
-          
+
           // Update destination field
           _destinationController.text = address;
-          
+
           // Clear existing destination marker
-          _markers.removeWhere((marker) => marker.markerId.value == 'destination');
-          
+          _markers.removeWhere(
+            (marker) => marker.markerId.value == 'destination',
+          );
+
           // Add destination marker
           final destination = LatLng(lat, lng);
           _markers.add(
             Marker(
               markerId: const MarkerId('destination'),
               position: destination,
-              icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
+              icon: BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueRed,
+              ),
               infoWindow: InfoWindow(title: address),
             ),
           );
@@ -276,18 +289,24 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
             final GoogleMapController controller = await _mapController.future;
             final bounds = LatLngBounds(
               southwest: LatLng(
-                _currentLocation!.latitude < lat ? _currentLocation!.latitude : lat,
-                _currentLocation!.longitude < lng ? _currentLocation!.longitude : lng,
+                _currentLocation!.latitude < lat
+                    ? _currentLocation!.latitude
+                    : lat,
+                _currentLocation!.longitude < lng
+                    ? _currentLocation!.longitude
+                    : lng,
               ),
               northeast: LatLng(
-                _currentLocation!.latitude > lat ? _currentLocation!.latitude : lat,
-                _currentLocation!.longitude > lng ? _currentLocation!.longitude : lng,
+                _currentLocation!.latitude > lat
+                    ? _currentLocation!.latitude
+                    : lat,
+                _currentLocation!.longitude > lng
+                    ? _currentLocation!.longitude
+                    : lng,
               ),
             );
-            
-            controller.animateCamera(
-              CameraUpdate.newLatLngBounds(bounds, 100),
-            );
+
+            controller.animateCamera(CameraUpdate.newLatLngBounds(bounds, 100));
           }
         }
       }
@@ -311,12 +330,24 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
 
   void _addDemoDriverMarkers() {
     if (_currentLocation == null) return;
-    
+
     List<LatLng> driverLocations = [
-      LatLng(_currentLocation!.latitude + 0.005, _currentLocation!.longitude + 0.005),
-      LatLng(_currentLocation!.latitude - 0.003, _currentLocation!.longitude + 0.008),
-      LatLng(_currentLocation!.latitude + 0.008, _currentLocation!.longitude - 0.002),
-      LatLng(_currentLocation!.latitude - 0.006, _currentLocation!.longitude - 0.006),
+      LatLng(
+        _currentLocation!.latitude + 0.005,
+        _currentLocation!.longitude + 0.005,
+      ),
+      LatLng(
+        _currentLocation!.latitude - 0.003,
+        _currentLocation!.longitude + 0.008,
+      ),
+      LatLng(
+        _currentLocation!.latitude + 0.008,
+        _currentLocation!.longitude - 0.002,
+      ),
+      LatLng(
+        _currentLocation!.latitude - 0.006,
+        _currentLocation!.longitude - 0.006,
+      ),
     ];
 
     for (int i = 0; i < driverLocations.length; i++) {
@@ -324,7 +355,9 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
         Marker(
           markerId: MarkerId('driver_$i'),
           position: driverLocations[i],
-          icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen),
+          icon: BitmapDescriptor.defaultMarkerWithHue(
+            BitmapDescriptor.hueGreen,
+          ),
           infoWindow: InfoWindow(title: 'Driver ${i + 1} Available'),
           rotation: 45,
         ),
@@ -338,10 +371,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
         final GoogleMapController controller = await _mapController.future;
         controller.animateCamera(
           CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: _currentLocation!,
-              zoom: 15,
-            ),
+            CameraPosition(target: _currentLocation!, zoom: 15),
           ),
         );
       } else {
@@ -355,7 +385,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
   void _showDestinationSearch() {
     _destinationController.clear();
     _placeSuggestions.clear();
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -383,7 +413,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  
+
                   // Search header
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -404,14 +434,20 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                       ],
                     ),
                   ),
-                  
+
                   // Search field
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
                     child: TextField(
                       controller: _destinationController,
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search, color: Colors.black),
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: Colors.black,
+                        ),
                         hintText: 'Type destination...',
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(15),
@@ -419,9 +455,15 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(15),
-                          borderSide: const BorderSide(color: Colors.black, width: 2),
+                          borderSide: const BorderSide(
+                            color: Colors.black,
+                            width: 2,
+                          ),
                         ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
                         suffixIcon: _destinationController.text.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.clear, size: 20),
@@ -438,15 +480,18 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                       onChanged: (value) {
                         // Debounce search
                         _debounceTimer?.cancel();
-                        _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-                          _searchPlaces(value);
-                        });
+                        _debounceTimer = Timer(
+                          const Duration(milliseconds: 500),
+                          () {
+                            _searchPlaces(value);
+                          },
+                        );
                       },
                     ),
                   ),
-                  
+
                   const SizedBox(height: 10),
-                  
+
                   // Current location display
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -466,7 +511,10 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                               shape: BoxShape.circle,
                               color: Colors.blue[50],
                             ),
-                            child: Icon(Icons.my_location, color: Colors.blue[700]),
+                            child: Icon(
+                              Icons.my_location,
+                              color: Colors.blue[700],
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -497,9 +545,9 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                       ),
                     ),
                   ),
-                  
+
                   const SizedBox(height: 10),
-                  
+
                   // Suggestions list
                   Expanded(
                     child: _placeSuggestions.isEmpty
@@ -544,7 +592,10 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                                     Navigator.pop(context);
                                   },
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 12,
+                                    ),
                                     child: Row(
                                       children: [
                                         Container(
@@ -562,7 +613,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 suggestion.mainText,
@@ -573,7 +625,9 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
                                               ),
-                                              if (suggestion.secondaryText.isNotEmpty)
+                                              if (suggestion
+                                                  .secondaryText
+                                                  .isNotEmpty)
                                                 Text(
                                                   suggestion.secondaryText,
                                                   style: const TextStyle(
@@ -581,7 +635,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                                                     color: Colors.grey,
                                                   ),
                                                   maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                             ],
                                           ),
@@ -607,11 +662,13 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
     final description = suggestion.description.toLowerCase();
     if (description.contains('hotel') || description.contains('lodging')) {
       return Icons.hotel;
-    } else if (description.contains('restaurant') || description.contains('food')) {
+    } else if (description.contains('restaurant') ||
+        description.contains('food')) {
       return Icons.restaurant;
     } else if (description.contains('mall') || description.contains('shop')) {
       return Icons.shopping_cart;
-    } else if (description.contains('hospital') || description.contains('clinic')) {
+    } else if (description.contains('hospital') ||
+        description.contains('clinic')) {
       return Icons.local_hospital;
     } else if (description.contains('airport')) {
       return Icons.flight;
@@ -623,6 +680,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: _buildDrawer(),
       body: Stack(
         children: [
           // Google Map
@@ -642,7 +701,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                 _mapController.complete(controller);
               },
             ),
-          
+
           // Loading or placeholder
           if (_isLoading || _currentLocation == null)
             Container(
@@ -702,7 +761,11 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
               onPressed: _goToMyLocation,
               backgroundColor: Colors.white,
               mini: true,
-              child: const Icon(Icons.my_location, color: Colors.black, size: 20),
+              child: const Icon(
+                Icons.my_location,
+                color: Colors.black,
+                size: 20,
+              ),
               elevation: 3,
             ),
           ),
@@ -716,12 +779,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
           ),
 
           // Emergency Button
-          Positioned(
-            bottom: 300,
-            right: 16,
-            child: _buildEmergencyButton(),
-          ),
-          
+          Positioned(bottom: 300, right: 16, child: _buildEmergencyButton()),
+
           // Location Permission Warning
           if (_locationPermissionDenied && !_isLoading)
             Positioned(
@@ -732,6 +791,189 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDrawer() {
+    return Drawer(
+      width: MediaQuery.of(context).size.width * 0.8,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          // Drawer Header
+          DrawerHeader(
+            decoration: BoxDecoration(color: Colors.black),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: Colors.white,
+                  child: Icon(Icons.person, size: 40, color: Colors.black),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  'John Doe',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  'john.doe@example.com',
+                  style: TextStyle(color: Colors.grey[300], fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+
+          // Drawer Items
+          _buildDrawerItem(
+            icon: Icons.home,
+            title: 'Home',
+            onTap: () {
+              Navigator.pop(context);
+            },
+          ),
+
+          _buildDrawerItem(
+            icon: Icons.history,
+            title: 'Ride History',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const RideHistoryScreen(),
+                ),
+              );
+            },
+          ),
+
+          _buildDrawerItem(
+            icon: Icons.payment,
+            title: 'Payment Methods',
+            onTap: () {
+              Navigator.pop(context);
+              // Navigate to payment methods screen
+            },
+          ),
+          _buildDrawerItem(
+            icon: Icons.favorite,
+            title: 'Favorite Places',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const FavoritePlacesScreen(),
+                ),
+              );
+            },
+          ),
+
+          _buildDrawerItem(
+            icon: Icons.help,
+            title: 'Help & Support',
+            onTap: () {
+              Navigator.pop(context);
+            },
+          ),
+
+          _buildDrawerItem(
+            icon: Icons.settings,
+            title: 'Settings',
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const SettingsScreen()),
+              );
+            },
+          ),
+
+          Divider(),
+
+          _buildDrawerItem(
+            icon: Icons.logout,
+            title: 'Logout',
+            onTap: () {
+              Navigator.pop(context);
+              // Handle logout
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text('Logout'),
+                  content: Text('Are you sure you want to logout?'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text('Cancel'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        // Perform logout
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                      ),
+                      child: Text('Logout'),
+                    ),
+                  ],
+                ),
+              );
+            },
+            color: Colors.red,
+          ),
+
+          SizedBox(height: 20),
+
+          // App Info
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Ehailing App',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'Version 1.0.0',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  '© 2024 Ehailing. All rights reserved.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDrawerItem({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+    Color? color,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: color ?? Colors.black),
+      title: Text(
+        title,
+        style: TextStyle(
+          color: color ?? Colors.black,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      onTap: onTap,
     );
   }
 
@@ -761,10 +1003,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'Enable location to see nearby drivers',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.orange[800],
-                  ),
+                  style: TextStyle(fontSize: 12, color: Colors.orange[800]),
                 ),
               ],
             ),
@@ -790,17 +1029,18 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.grey[100],
-            ),
-            child: const Icon(
-              Icons.menu,
-              color: Colors.black,
-              size: 20,
+          GestureDetector(
+            onTap: () {
+              _scaffoldKey.currentState?.openDrawer();
+            },
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.grey[100],
+              ),
+              child: const Icon(Icons.menu, color: Colors.black, size: 20),
             ),
           ),
           const SizedBox(width: 12),
@@ -810,10 +1050,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
               children: [
                 const Text(
                   'Current Location',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -829,17 +1066,27 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.grey[100],
-            ),
-            child: const Icon(
-              Icons.notifications_none,
-              color: Colors.black,
-              size: 20,
+          GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const NotificationScreen(),
+                ),
+              );
+            },
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.grey[100],
+              ),
+              child: const Icon(
+                Icons.notifications_none,
+                color: Colors.black,
+                size: 20,
+              ),
             ),
           ),
         ],
@@ -872,11 +1119,17 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _destinationController.text.isEmpty ? 'Where to?' : _destinationController.text,
+                    _destinationController.text.isEmpty
+                        ? 'Where to?'
+                        : _destinationController.text,
                     style: TextStyle(
                       fontSize: _destinationController.text.isEmpty ? 16 : 14,
-                      color: _destinationController.text.isEmpty ? Colors.grey[600] : Colors.black,
-                      fontWeight: _destinationController.text.isEmpty ? FontWeight.normal : FontWeight.w500,
+                      color: _destinationController.text.isEmpty
+                          ? Colors.grey[600]
+                          : Colors.black,
+                      fontWeight: _destinationController.text.isEmpty
+                          ? FontWeight.normal
+                          : FontWeight.w500,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -884,10 +1137,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                   if (_destinationController.text.isNotEmpty)
                     const Text(
                       'Destination',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey,
-                      ),
+                      style: TextStyle(fontSize: 12, color: Colors.grey),
                     ),
                 ],
               ),
@@ -900,7 +1150,11 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
               shape: BoxShape.circle,
               color: Colors.grey[100],
             ),
-            child: Icon(Icons.favorite_border, color: Colors.grey[600], size: 20),
+            child: Icon(
+              Icons.favorite_border,
+              color: Colors.grey[600],
+              size: 20,
+            ),
           ),
         ],
       ),
@@ -957,7 +1211,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                   title: 'Economy',
                   description: 'Budget friendly',
                   selected: _selectedRideType == RideType.bike,
-                  onTap: () => setState(() => _selectedRideType = RideType.bike),
+                  onTap: () =>
+                      setState(() => _selectedRideType = RideType.bike),
                   color: Colors.green,
                 ),
                 _buildRideOption(
@@ -965,7 +1220,8 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
                   title: 'Premium',
                   description: 'Luxury ride',
                   selected: _selectedRideType == RideType.taxi,
-                  onTap: () => setState(() => _selectedRideType = RideType.taxi),
+                  onTap: () =>
+                      setState(() => _selectedRideType = RideType.taxi),
                   color: Colors.blue,
                 ),
                 _buildRideOption(
@@ -1055,7 +1311,9 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
               description,
               style: TextStyle(
                 fontSize: 12,
-                color: selected ? Colors.white.withOpacity(0.8) : Colors.grey[600],
+                color: selected
+                    ? Colors.white.withOpacity(0.8)
+                    : Colors.grey[600],
               ),
             ),
           ],
@@ -1098,81 +1356,19 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
       return;
     }
 
-        Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => BookRideScreen(
-        destinationAddress: _destinationController.text,
-        destinationLatLng: LatLng(-18.0122, 31.0756), // Store this when getting place details
-        currentAddress: _currentAddress,
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => BookRideScreen(
+          destinationAddress: _destinationController.text,
+          destinationLatLng: LatLng(
+            -18.0122,
+            31.0756,
+          ), // Store this when getting place details
+          currentAddress: _currentAddress,
+        ),
       ),
-    ),
-  );
-
-
-    // showDialog(
-    //   context: context,
-    //   builder: (context) => AlertDialog(
-    //     title: const Text('Confirm Ride'),
-    //     content: Column(
-    //       mainAxisSize: MainAxisSize.min,
-    //       crossAxisAlignment: CrossAxisAlignment.start,
-    //       children: [
-    //         const Text('Your Ehailing ride will arrive in 5 minutes. Proceed with booking?'),
-    //         const SizedBox(height: 10),
-    //         Text(
-    //           'From: $_currentAddress',
-    //           style: const TextStyle(fontSize: 12, color: Colors.grey),
-    //           maxLines: 2,
-    //           overflow: TextOverflow.ellipsis,
-    //         ),
-    //         Text(
-    //           'To: ${_destinationController.text}',
-    //           style: const TextStyle(fontSize: 12, color: Colors.grey),
-    //           maxLines: 2,
-    //           overflow: TextOverflow.ellipsis,
-    //         ),
-    //       ],
-    //     ),
-    //     shape: RoundedRectangleBorder(
-    //       borderRadius: BorderRadius.circular(20),
-    //     ),
-    //     actions: [
-    //       TextButton(
-    //         onPressed: () => Navigator.pop(context),
-    //         child: const Text(
-    //           'Cancel',
-    //           style: TextStyle(color: Colors.grey),
-    //         ),
-    //       ),
-    //       ElevatedButton(
-    //         onPressed: () {
-    //           Navigator.pop(context);
-    //           ScaffoldMessenger.of(context).showSnackBar(
-    //             SnackBar(
-    //               content: const Text('Ride confirmed! Driver is on the way.'),
-    //               backgroundColor: Colors.green[700],
-    //               behavior: SnackBarBehavior.floating,
-    //               shape: RoundedRectangleBorder(
-    //                 borderRadius: BorderRadius.circular(10),
-    //               ),
-    //             ),
-    //           );
-    //         },
-    //         style: ElevatedButton.styleFrom(
-    //           backgroundColor: Colors.black,
-    //           shape: RoundedRectangleBorder(
-    //             borderRadius: BorderRadius.circular(15),
-    //           ),
-    //         ),
-    //         child: const Text(
-    //           'Confirm',
-    //           style: TextStyle(color: Colors.white),
-    //         ),
-    //       ),
-    //     ],
-    //   ),
-    // );
+    );
   }
 
   void _showEmergencyOptions() {
@@ -1181,9 +1377,7 @@ class _TaxHomeScreenState extends State<TaxHomeScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Emergency Assistance'),
         content: const Text('Choose an emergency option:'),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
